@@ -2,92 +2,320 @@
 <robot name="rtt_rover" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <!--
-    PLACEHOLDER ROVER. Every size, mass and mounting value below is a guess until the
-    mechanical redesign is final. Frames follow rtt_slam: base_link is the root, the
-    camera uses the RealSense names (camera_link, camera_color_optical_frame).
-    base_link sits at the wheel axle height, x forward, y left, z up.
+    RoboTeam Twente rover for Gazebo Harmonic (ROS 2 Jazzy). MESH-FREE: no STL files needed.
+
+    Geometry: every visible part of "Rover-Demo-Full Rover.STEP" is rebuilt from boxes and
+    cylinders. Each primitive's size and position was measured from the CAD meshes (the part's
+    own connected solid in the export). All values are in metres in the link frame. Parts fully
+    hidden inside the enclosure (frame plate, batteries, electronics boxes) are left out because
+    they can't be seen or touched.
+
+    Frames:
+      - base_link: x forward, y left, z up (REP 103). Origin is ON THE GROUND at the centre of
+        the wheel contact footprint (the old placeholder had it at axle height).
+      - Antenna mast at the -x end (rear), on the right side.
+      - 4 corners, each steered (revolute about z) and driven (continuous about y).
+
+    Mass properties: taken unchanged from the CAD (densities assumed: structure 2700 kg/m3,
+    wheels 1100 kg/m3, total 37.99 kg). They do NOT come from the primitives. Scale all masses
+    and inertias by M/37.99 once the real mass M is known.
+    FIX vs the generated rover.urdf: its <inertial><origin> xyz values were still in the STEP
+    frame (y and z swapped). They are converted to URDF axes here, checked against the volume
+    centroid of each CAD mesh.
+
+    Sensors: from the previous rtt_gazebo_sim placeholder. Frame and topic names unchanged.
+    Mount positions are GUESSES.
+
+    Drive: 4-wheel skid steer (gz DiffDrive). The steering joints are held at 0 by a
+    JointPositionController each, so 4-wheel steering can be added later.
   -->
 
   <xacro:property name="PI" value="3.14159265359"/>
 
-  <!-- chassis -->
-  <xacro:property name="chassis_l" value="0.70"/>
-  <xacro:property name="chassis_w" value="0.40"/>
-  <xacro:property name="chassis_h" value="0.20"/>
-  <xacro:property name="chassis_mass" value="20.0"/>
+  <!-- ================================================================== -->
+  <!-- Dimensions (from the CAD)                                          -->
+  <!-- ================================================================== -->
 
-  <!-- wheels (4 wheel skid steer) -->
-  <xacro:property name="wheel_r" value="0.12"/>
-  <xacro:property name="wheel_w" value="0.10"/>
-  <xacro:property name="wheel_mass" value="1.5"/>
-  <xacro:property name="wheel_x" value="0.25"/>
-  <xacro:property name="wheel_y" value="0.30"/>
+  <!-- corners: steering king-pin / wheel centre -->
+  <xacro:property name="corner_x" value="0.36555"/>
+  <xacro:property name="corner_y" value="0.40441"/>
+  <xacro:property name="corner_z" value="0.10688"/>
 
-  <!-- camera mount (GUESS: about 0.35 m up, tilted 0.3 rad down) -->
-  <xacro:property name="cam_x" value="0.30"/>
-  <xacro:property name="cam_z" value="0.35"/>
+  <!-- wheel -->
+  <xacro:property name="wheel_r" value="0.10706"/>
+  <xacro:property name="wheel_w" value="0.14600"/>   <!-- incl. hub caps; tyre alone is 0.140 -->
+
+  <!-- enclosure: stepped box, tall rear part + lower front part -->
+  <xacro:property name="enc_x_rear" value="-0.377"/>
+  <xacro:property name="enc_x_step" value="0.177"/>
+  <xacro:property name="enc_x_front" value="0.377"/>
+  <xacro:property name="enc_w" value="0.504"/>
+  <xacro:property name="enc_z_bottom" value="0.230"/>
+  <xacro:property name="enc_z_top_rear" value="0.532"/>
+  <xacro:property name="enc_z_top_front" value="0.432"/>
+
+  <!-- side arms (rocker beams), z band of the beams -->
+  <xacro:property name="arm_z0" value="0.267"/>
+  <xacro:property name="arm_z1" value="0.327"/>
+  <xacro:property name="arm_hub_x" value="0.10"/>     <!-- beam starts at the hub end -->
+  <xacro:property name="arm_hub_y" value="0.309"/>
+
+  <!-- camera mount (GUESS: front edge of the lower front box, tilted 0.3 rad down) -->
+  <xacro:property name="cam_x" value="0.40"/>
+  <xacro:property name="cam_z" value="0.45"/>
   <xacro:property name="cam_pitch" value="0.3"/>
 
-  <link name="base_link"/>
+  <!-- IMU mount (GUESS: centre of the footprint, inside the enclosure) -->
+  <xacro:property name="imu_x" value="0.0"/>
+  <xacro:property name="imu_z" value="0.30"/>
 
-  <link name="chassis_link">
+  <!-- colours (same as the CAD export) -->
+  <xacro:property name="c_body" value="0.55 0.57 0.60 1.0"/>
+  <xacro:property name="c_frame" value="0.45 0.47 0.50 1.0"/>
+  <xacro:property name="c_dark" value="0.12 0.12 0.14 1.0"/>
+  <xacro:property name="c_knuckle" value="0.80 0.35 0.10 1.0"/>
+  <xacro:property name="c_tyre" value="0.16 0.16 0.16 1.0"/>
+  <xacro:property name="c_hub" value="0.60 0.60 0.62 1.0"/>
+
+  <!-- ================================================================== -->
+  <!-- Primitive helpers: one visual + (optionally) the same collision    -->
+  <!-- ================================================================== -->
+
+  <xacro:macro name="pbox" params="size xyz rpy:='0 0 0' mat rgba col:=true">
     <visual>
-      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
-      <material name="chassis_grey"><color rgba="0.55 0.55 0.6 1"/></material>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${mat}"><color rgba="${rgba}"/></material>
     </visual>
-    <collision>
-      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
-    </collision>
-    <inertial>
-      <mass value="${chassis_mass}"/>
-      <inertia ixx="${chassis_mass/12*(chassis_w*chassis_w+chassis_h*chassis_h)}" ixy="0" ixz="0"
-               iyy="${chassis_mass/12*(chassis_l*chassis_l+chassis_h*chassis_h)}" iyz="0"
-               izz="${chassis_mass/12*(chassis_l*chassis_l+chassis_w*chassis_w)}"/>
-    </inertial>
-  </link>
-  <joint name="base_to_chassis" type="fixed">
-    <parent link="base_link"/>
-    <child link="chassis_link"/>
-    <origin xyz="0 0 0.20" rpy="0 0 0"/>
-  </joint>
+    <xacro:if value="${col}">
+      <collision>
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><box size="${size}"/></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
 
-  <xacro:macro name="wheel" params="name x y">
-    <link name="${name}_wheel">
+  <!-- cylinder axis is local z; use rpy to turn it -->
+  <xacro:macro name="pcyl" params="r l xyz rpy:='0 0 0' mat rgba col:=true">
+    <visual>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+      <geometry><cylinder radius="${r}" length="${l}"/></geometry>
+      <material name="${mat}"><color rgba="${rgba}"/></material>
+    </visual>
+    <xacro:if value="${col}">
+      <collision>
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+        <geometry><cylinder radius="${r}" length="${l}"/></geometry>
+      </collision>
+    </xacro:if>
+  </xacro:macro>
+
+  <!-- One side arm (left: sy=1, right: sy=-1): central pivot hub, two angled beams to the
+       front and rear corners, rounded end plate and king-pin housing at each corner. -->
+  <xacro:macro name="side_arm" params="sy">
+    <!-- central hub where the beams meet: x -0.11..0.11, y 0.262..0.326, z 0.264..0.330 -->
+    <xacro:pbox size="0.22 0.064 0.066" xyz="0 ${sy*0.294} 0.297" mat="frame" rgba="${c_frame}"/>
+    <!-- bracket under the hub: x -0.04..0.04, y 0.266..0.306, z 0.192..0.264 -->
+    <xacro:pbox size="0.08 0.04 0.072" xyz="0 ${sy*0.286} 0.228" mat="frame" rgba="${c_frame}"/>
+    <!-- pivot axle into the enclosure: y 0.146..0.308, d 0.03 -->
+    <xacro:pcyl r="0.015" l="0.162" xyz="0 ${sy*0.227} 0.2965" rpy="${PI/2} 0 0"
+                mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:arm_end sx="1" sy="${sy}"/>
+    <xacro:arm_end sx="-1" sy="${sy}"/>
+  </xacro:macro>
+
+  <xacro:macro name="arm_end" params="sx sy">
+    <!-- beam: 50 x 60 mm, from the hub end to the king-pin (20 deg to the x axis) -->
+    <xacro:property name="bdx" value="${corner_x - arm_hub_x}"/>
+    <xacro:property name="bdy" value="${corner_y - arm_hub_y}"/>
+    <xacro:pbox size="${sqrt(bdx*bdx + bdy*bdy)} 0.050 ${arm_z1 - arm_z0}"
+                xyz="${sx*(arm_hub_x + corner_x)/2} ${sy*(arm_hub_y + corner_y)/2} ${(arm_z0 + arm_z1)/2}"
+                rpy="0 0 ${sx*sy*atan2(bdy, bdx)}" mat="frame" rgba="${c_frame}"/>
+    <!-- rounded end plate around the king-pin, z 0.267..0.342: 108 x 86 mm stadium -->
+    <xacro:pbox size="0.022 0.086 0.075" xyz="${sx*corner_x} ${sy*corner_y} 0.3045"
+                mat="frame" rgba="${c_frame}"/>
+    <xacro:pcyl r="0.043" l="0.075" xyz="${sx*corner_x + 0.011} ${sy*corner_y} 0.3045"
+                mat="frame" rgba="${c_frame}"/>
+    <xacro:pcyl r="0.043" l="0.075" xyz="${sx*corner_x - 0.011} ${sy*corner_y} 0.3045"
+                mat="frame" rgba="${c_frame}"/>
+    <!-- king-pin housing: d 0.037, z 0.254..0.341 -->
+    <xacro:pcyl r="0.0185" l="0.087" xyz="${sx*corner_x} ${sy*corner_y} 0.2975"
+                mat="frame" rgba="${c_frame}"/>
+  </xacro:macro>
+
+  <!-- ================================================================== -->
+  <!-- Body                                                               -->
+  <!-- ================================================================== -->
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.06698 -0.01968 0.38080" rpy="0 0 0"/>
+      <mass value="31.973"/>
+      <inertia
+        ixx="2.107910" iyy="2.425482" izz="2.830597"
+        ixy="-0.154464" ixz="0.430437" iyz="0.244297"/>
+    </inertial>
+
+    <!-- enclosure, rear (tall) part: x -0.377..0.177, y +-0.252, z 0.230..0.532 -->
+    <xacro:pbox size="${enc_x_step - enc_x_rear} ${enc_w} ${enc_z_top_rear - enc_z_bottom}"
+                xyz="${(enc_x_step + enc_x_rear)/2} 0 ${(enc_z_top_rear + enc_z_bottom)/2}"
+                mat="body" rgba="${c_body}"/>
+    <!-- enclosure, front (low) part: x 0.177..0.377, y +-0.252, z 0.230..0.432 -->
+    <xacro:pbox size="${enc_x_front - enc_x_step} ${enc_w} ${enc_z_top_front - enc_z_bottom}"
+                xyz="${(enc_x_front + enc_x_step)/2} 0 ${(enc_z_top_front + enc_z_bottom)/2}"
+                mat="body" rgba="${c_body}"/>
+    <!-- round opening in the front lid: centre x 0.277, r 0.06 (visual only) -->
+    <xacro:pcyl r="0.060" l="0.002" xyz="0.277 0 ${enc_z_top_front + 0.001}"
+                mat="dark" rgba="${c_dark}" col="false"/>
+
+    <!-- antenna mast: d 0.06 at x -0.325, y -0.200, z 0.445..1.055 -->
+    <xacro:pcyl r="0.030" l="0.610" xyz="-0.325 -0.200 0.750" mat="body" rgba="${c_body}"/>
+
+    <!-- side arms with corner king-pin housings -->
+    <xacro:side_arm sy="1"/>
+    <xacro:side_arm sy="-1"/>
+
+    <!-- under the chassis: transverse bar x 0.112..0.178, y +-0.325, z 0.163..0.214 -->
+    <xacro:pbox size="0.066 0.650 0.051" xyz="0.145 0 0.1885" mat="frame" rgba="${c_frame}"/>
+    <!-- its centre pivot (lowest point of the body, z 0.154): d 0.034, z 0.154..0.231 -->
+    <xacro:pcyl r="0.017" l="0.077" xyz="0.148 0 0.1925" mat="frame" rgba="${c_frame}"/>
+    <!-- pivot mounting plates -->
+    <xacro:pbox size="0.070 0.140 0.014" xyz="0.146 0.028 0.223" mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pbox size="0.059 0.081 0.023" xyz="0.148 0 0.1725" mat="frame" rgba="${c_frame}" col="false"/>
+    <!-- links from the arm brackets to the bar: d 0.008, x -0.011..0.164, y +-0.306 (visual only) -->
+    <xacro:pcyl r="0.004" l="0.175" xyz="0.0765 0.306 0.202" rpy="0 ${PI/2} 0"
+                mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pcyl r="0.004" l="0.175" xyz="0.0765 -0.306 0.202" rpy="0 ${PI/2} 0"
+                mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pbox size="0.012 0.048 0.024" xyz="0 0.294 0.202" mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pbox size="0.012 0.048 0.024" xyz="0 -0.294 0.202" mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pbox size="0.030 0.025 0.012" xyz="0.021 0.3125 0.202" mat="frame" rgba="${c_frame}" col="false"/>
+    <xacro:pbox size="0.030 0.025 0.012" xyz="0.021 -0.3125 0.202" mat="frame" rgba="${c_frame}" col="false"/>
+  </link>
+
+  <gazebo reference="base_link">
+    <selfCollide>false</selfCollide>
+  </gazebo>
+
+  <!-- ================================================================== -->
+  <!-- Corners                                                            -->
+  <!-- ================================================================== -->
+
+  <!-- side = 1 (left) or -1 (right). The knuckle sits on the inboard side of the wheel. -->
+  <xacro:macro name="corner" params="name x y side">
+
+    <link name="steering_${name}_link">
+      <inertial>
+        <origin xyz="0.00000 ${-side*0.07858} 0.07778" rpy="0 0 0"/>
+        <mass value="0.418"/>
+        <inertia
+          ixx="0.002611" iyy="0.001840" izz="0.001145"
+          ixy="0.0" ixz="0.0" iyz="${-side*0.000496}"/>
+      </inertial>
+      <!-- Inverted-J knuckle, 60 mm thick (x -0.03..0.03), profile measured from the CAD: -->
+      <!-- top plate over the tyre: y -0.105..0.030, z 0.120..0.150 -->
+      <xacro:pbox size="0.06 0.135 0.03" xyz="0 ${side*-0.0375} 0.135" mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- 45 deg corner -->
+      <xacro:pbox size="0.06 0.05 0.03" xyz="0 ${side*-0.1175} 0.1225" rpy="${side*PI/4} 0 0"
+                  mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- vertical inboard plate: y -0.145..-0.115, z 0.020..0.115 -->
+      <xacro:pbox size="0.06 0.03 0.095" xyz="0 ${side*-0.13} 0.0675" mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- lower angled arm towards the axle -->
+      <xacro:pbox size="0.06 0.06 0.03" xyz="0 ${side*-0.1125} 0.005" rpy="${-side*0.727} 0 0"
+                  mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- bottom arm: y -0.100..-0.060, z -0.020..0.010 -->
+      <xacro:pbox size="0.06 0.04 0.03" xyz="0 ${side*-0.08} -0.005" mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- hub flange on the axle: d 0.09, y -0.066..-0.054 -->
+      <xacro:pcyl r="0.045" l="0.012" xyz="0 ${side*-0.06} 0" rpy="${PI/2} 0 0"
+                  mat="knuckle" rgba="${c_knuckle}"/>
+      <!-- king-pin cap on top: d 0.04, z 0.147..0.160 -->
+      <xacro:pcyl r="0.020" l="0.013" xyz="0 0 0.1535" mat="frame" rgba="${c_frame}"/>
+    </link>
+
+    <joint name="steering_${name}_joint" type="revolute">
+      <origin xyz="${x} ${y} ${corner_z}" rpy="0 0 0"/>
+      <parent link="base_link"/>
+      <child link="steering_${name}_link"/>
+      <axis xyz="0 0 1"/>
+      <!-- limits and actuator numbers are engineering guesses, the CAD has no end stops -->
+      <limit lower="-0.7854" upper="0.7854" effort="60.0" velocity="1.50"/>
+      <dynamics damping="1.0" friction="0.5"/>
+    </joint>
+
+    <link name="wheel_${name}_link">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="1.086"/>
+        <inertia
+          ixx="0.005434" iyy="0.007208" izz="0.005434"
+          ixy="0.0" ixz="0.0" iyz="0.0"/>
+      </inertial>
+      <!-- tyre: r 0.107, width 0.140 -->
       <visual>
         <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
-        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
-        <material name="wheel_black"><color rgba="0.1 0.1 0.1 1"/></material>
+        <geometry><cylinder radius="${wheel_r}" length="0.140"/></geometry>
+        <material name="tyre"><color rgba="${c_tyre}"/></material>
       </visual>
+      <!-- hub caps: d 0.12, 3 mm, both sides (visual only) -->
+      <xacro:pcyl r="0.060" l="0.003" xyz="0 0.0715 0" rpy="${PI/2} 0 0" mat="hub" rgba="${c_hub}" col="false"/>
+      <xacro:pcyl r="0.060" l="0.003" xyz="0 -0.0715 0" rpy="${PI/2} 0 0" mat="hub" rgba="${c_hub}" col="false"/>
       <collision>
         <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
         <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
       </collision>
-      <inertial>
-        <mass value="${wheel_mass}"/>
-        <inertia ixx="${wheel_mass/12*(3*wheel_r*wheel_r+wheel_w*wheel_w)}" ixy="0" ixz="0"
-                 iyy="${0.5*wheel_mass*wheel_r*wheel_r}" iyz="0"
-                 izz="${wheel_mass/12*(3*wheel_r*wheel_r+wheel_w*wheel_w)}"/>
-      </inertial>
     </link>
-    <joint name="${name}_wheel_joint" type="continuous">
-      <parent link="base_link"/>
-      <child link="${name}_wheel"/>
-      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
+
+    <joint name="wheel_${name}_joint" type="continuous">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <parent link="steering_${name}_link"/>
+      <child link="wheel_${name}_link"/>
       <axis xyz="0 1 0"/>
+      <limit effort="30.0" velocity="12.00"/>
+      <dynamics damping="0.15" friction="0.05"/>
     </joint>
-    <!-- TODO: tune friction. Skid steering needs the sideways friction (mu2) lower than mu1. -->
-    <gazebo reference="${name}_wheel">
-      <mu1>1.0</mu1>
-      <mu2>0.4</mu2>
+
+    <gazebo reference="steering_${name}_link">
+      <selfCollide>false</selfCollide>
     </gazebo>
+
+    <!-- TODO: tune. Values from the CAD export (1.2 / 1.2). Skid steering usually needs the
+         sideways friction (mu2) lower than mu1 to turn well. The terrain uses mu = 0.8.
+         kp/kd/minDepth/maxVel only affect ODE; the default DART engine ignores them. -->
+    <gazebo reference="wheel_${name}_link">
+      <selfCollide>false</selfCollide>
+      <mu1>1.2</mu1>
+      <mu2>1.2</mu2>
+      <kp>1000000.0</kp>
+      <kd>10000.0</kd>
+      <minDepth>0.0015</minDepth>
+      <maxVel>0.1</maxVel>
+    </gazebo>
+
+    <!-- Holds the steering joint at 0 for skid steer. Command a steering angle (rad) later with
+         gz.msgs.Double on /steering_${name}/cmd_pos. -->
+    <gazebo>
+      <plugin filename="gz-sim-joint-position-controller-system"
+              name="gz::sim::systems::JointPositionController">
+        <joint_name>steering_${name}_joint</joint_name>
+        <topic>/steering_${name}/cmd_pos</topic>
+        <initial_position>0.0</initial_position>
+        <use_velocity_commands>true</use_velocity_commands>
+        <cmd_max>1.5</cmd_max>
+        <cmd_min>-1.5</cmd_min>
+      </plugin>
+    </gazebo>
+
   </xacro:macro>
 
-  <xacro:wheel name="fl" x="${wheel_x}"  y="${wheel_y}"/>
-  <xacro:wheel name="rl" x="${-wheel_x}" y="${wheel_y}"/>
-  <xacro:wheel name="fr" x="${wheel_x}"  y="${-wheel_y}"/>
-  <xacro:wheel name="rr" x="${-wheel_x}" y="${-wheel_y}"/>
+  <xacro:corner name="FL" x="${corner_x}"  y="${corner_y}"  side="1"/>
+  <xacro:corner name="FR" x="${corner_x}"  y="${-corner_y}" side="-1"/>
+  <xacro:corner name="RL" x="${-corner_x}" y="${corner_y}"  side="1"/>
+  <xacro:corner name="RR" x="${-corner_x}" y="${-corner_y}" side="-1"/>
 
-  <!-- camera, same frame layout as the RealSense driver -->
+  <!-- ================================================================== -->
+  <!-- Camera, same frame layout as the RealSense driver                  -->
+  <!-- ================================================================== -->
+
   <link name="camera_link">
     <visual>
       <geometry><box size="0.03 0.09 0.025"/></geometry>
@@ -131,7 +359,10 @@
     </sensor>
   </gazebo>
 
-  <!-- IMU at the center of base_link (GUESS) -->
+  <!-- ================================================================== -->
+  <!-- IMU (config unchanged from the placeholder rover)                  -->
+  <!-- ================================================================== -->
+
   <link name="imu_link">
     <inertial>
       <mass value="0.05"/>
@@ -141,7 +372,7 @@
   <joint name="base_to_imu" type="fixed">
     <parent link="base_link"/>
     <child link="imu_link"/>
-    <origin xyz="0 0 0.1" rpy="0 0 0"/>
+    <origin xyz="${imu_x} 0 ${imu_z}" rpy="0 0 0"/>
   </joint>
 
   <gazebo reference="imu_link">
@@ -159,11 +390,11 @@
           <y><noise type="gaussian"><mean>0</mean><stddev>6.98e-4</stddev>
              <dynamic_bias_stddev>3.88e-5</dynamic_bias_stddev>
              <dynamic_bias_correlation_time>1000</dynamic_bias_correlation_time>
-          </noise></y>   
+          </noise></y>
           <z><noise type="gaussian"><mean>0</mean><stddev>6.98e-4</stddev>
              <dynamic_bias_stddev>3.88e-5</dynamic_bias_stddev>
              <dynamic_bias_correlation_time>1000</dynamic_bias_correlation_time>
-          </noise></z>      
+          </noise></z>
         </angular_velocity>
         <linear_acceleration>
           <x><noise type="gaussian"><mean>0</mean><stddev>1.47e-3</stddev>
@@ -183,23 +414,27 @@
     </sensor>
   </gazebo>
 
-  <!-- Gazebo plugins -->
+  <!-- ================================================================== -->
+  <!-- Gazebo plugins                                                     -->
+  <!-- ================================================================== -->
+
   <gazebo>
-    <!-- 4 wheel skid steer. Wheel odometry goes out on /wheel/odom_raw. Its TF is not bridged,
-         so the EKF stays the only publisher of odom -> base_link. -->
+    <!-- 4 wheel skid steer on the CAD wheel joints. Wheel odometry goes out on /wheel/odom_raw.
+         Its TF is not bridged, so the EKF stays the only publisher of odom -> base_link.
+         max_linear_velocity is capped by the wheel joint limit: 12 rad/s * 0.10706 m = 1.28 m/s. -->
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-      <left_joint>fl_wheel_joint</left_joint>
-      <left_joint>rl_wheel_joint</left_joint>
-      <right_joint>fr_wheel_joint</right_joint>
-      <right_joint>rr_wheel_joint</right_joint>
-      <wheel_separation>${2*wheel_y}</wheel_separation>
+      <left_joint>wheel_FL_joint</left_joint>
+      <left_joint>wheel_RL_joint</left_joint>
+      <right_joint>wheel_FR_joint</right_joint>
+      <right_joint>wheel_RR_joint</right_joint>
+      <wheel_separation>${2*corner_y}</wheel_separation>
       <wheel_radius>${wheel_r}</wheel_radius>
       <odom_publish_frequency>30</odom_publish_frequency>
       <topic>/cmd_vel</topic>
       <odom_topic>/wheel/odom_raw</odom_topic>
       <frame_id>odom</frame_id>
       <child_frame_id>base_link</child_frame_id>
-      <max_linear_velocity>1.5</max_linear_velocity>
+      <max_linear_velocity>1.25</max_linear_velocity>
       <max_angular_velocity>2.0</max_angular_velocity>
     </plugin>
 

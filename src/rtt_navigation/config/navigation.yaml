@@ -110,7 +110,7 @@ controller_server:
       rotate_to_heading_min_angle: 0.6
       rotate_to_heading_angular_vel: 0.6
       max_angular_accel: 1.5
-      allow_reversing: false
+      allow_reversing: true
       # slow down in tight curves and when approaching the goal
       use_regulated_linear_velocity_scaling: true
       regulated_linear_scaling_min_radius: 0.9
@@ -118,8 +118,10 @@ controller_server:
       min_approach_linear_velocity: 0.05
       approach_velocity_scaling_dist: 0.6
       # both off until the local costmap is slope-aware (phase 3), see local_costmap above
+
+      # for now I turned the collision detection on so the slopes and basically the hills are objects and it avoids goin over it after discussing with thijs and sven, we might change it later
       use_cost_regulated_linear_velocity_scaling: false
-      use_collision_detection: false
+      use_collision_detection: true
       transform_tolerance: 0.2
 
 velocity_smoother:

@@ -31,6 +31,8 @@
       # The 4 faces have the same id but face different ways, so the landmark's orientation is
       # meaningless: optimise its position only. With GTSAM (the Jazzy default optimizer) this
       # turns each detection into a bearing/range factor.
+      
+      # this wa bug that cluade found and needs furthur investigation for the variance angular
       Marker/PriorsVarianceAngular: "9999"
       Marker/VarianceOrientationIgnored: "true"
       Marker/VarianceLinear: "0.02"         # range variance: a face centre is 0.125 m from the pole axis
