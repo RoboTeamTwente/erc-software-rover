@@ -20,3 +20,11 @@ src/*/assets/worlds/*.jpg
 # SLAM
 frames_*.gv
 frames_*.pdf
+
+# Model parameters
+*.pt
+
+# Virtual env and its build and install
+.venv
+build-venv/
+install-venv/

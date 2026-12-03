@@ -1,0 +1,5 @@
+CvRockNode:            
+  ros__parameters:
+    color_topic: "/camera/camera/color/image_raw"
+    conf: 0.4
+    imgsz: 640

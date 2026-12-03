@@ -1,0 +1,13 @@
+launch:
+  - arg:
+      name: weights
+      description: absolute path to best.pt
+
+  - node:
+      pkg: rtt_cv_rock
+      exec: CvRockNode
+      name: CvRockNode
+      param:
+        - from: "$(find-pkg-share rtt_cv_rock)/config/cv_rock.yaml"
+        - name: weights
+          value: "$(var weights)"
