@@ -43,8 +43,46 @@ source .venv/bin/activate
 source install-venv/setup.bash
 
 ros2 run rtt_cv_rock cv_rock_node --ros-args \
+  --params-file src/rtt_cv_rock/config/cv_rock.yaml \
   -p weights:=src/rtt_cv_rock/models/best.pt
 ```
 
 The node subscribes to `/camera/camera/color/image_raw` and publishes
-`/CvRockNode/image_annotated`.
+`/CvRockNode/image_annotated`. Its input topic, confidence threshold, and image
+size are configured in `config/cv_rock.yaml`; the weights path is supplied on
+the command line.
+
+## Run the camera and view images
+
+Start the RealSense camera in a separate terminal from the repository root:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install-venv/setup.bash
+ros2 launch realsense2_camera rs_launch.py \
+  rgb_camera.color_profile:=640x480x15 \
+  align_depth.enable:=false \
+  enable_depth:=false
+```
+
+In another terminal, launch the detector using the same ROS and workspace
+overlays as above:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source .venv/bin/activate
+source install-venv/setup.bash
+
+ros2 run rtt_cv_rock cv_rock_node --ros-args \
+  --params-file src/rtt_cv_rock/config/cv_rock.yaml \
+  -p weights:=src/rtt_cv_rock/models/best.pt
+```
+
+To inspect an image topic with the RQT viewer, open another terminal:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+ros2 run rqt_image_view rqt_image_view
+```
+
+Select `/CvRockNode/image_annotated` in the viewer to see the detector output.

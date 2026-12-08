@@ -15,6 +15,11 @@ Drive by hand:
 
     ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
+Monitoring through Rviz
+
+    ros2 run rviz2 rviz2 -d $(ros2 pkg prefix nav2_bringup)/share/nav2_bringup/rviz/nav2_default_view.rviz
+
+
 ## What is in here
 
 - models/erc2026_terrain: the ERC 2026 Mars Yard scan (Model3D_mesh2.obj) in the ERC yard frame

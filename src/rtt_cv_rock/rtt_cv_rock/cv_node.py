@@ -12,16 +12,21 @@ class CvRockNode(Node):
         super().__init__('CvRockNode')
         self.bridge = CvBridge()
         self.declare_parameter('weights','')
+        self.declare_parameter('color_topic', '/camera/camera/color/image_raw')
+        self.declare_parameter('conf', 0.4)
+        self.declare_parameter('imgsz', 640)
         weights=self.get_parameter('weights').value
+        color_topic = self.get_parameter('color_topic').value
+        self.conf = self.get_parameter('conf').value
+        self.imgsz = self.get_parameter('imgsz').value
         if not weights:
             raise RuntimeError("Set the weights parameter: -p weights:=/path/to/best.pt")
         self.model=YOLO(weights)
         self.pub_annotated = self.create_publisher(Image,'~/image_annotated',1)
-        topic_raw = "/camera/camera/color/image_raw"
         #topic_depth = "/camera/camera/aligned_depth_to_color/image_raw"
         self.subscription = self.create_subscription(
             Image,
-            topic_raw,
+            color_topic,
             self.image_callback,
             qos_profile_sensor_data,
         )
@@ -35,8 +40,9 @@ class CvRockNode(Node):
         except CvBridgeError as error:
             self.get_logger().error(f"could not convert the image:{error}")
             return
-        # setting the confidence to 0.4 for now and getting one result object per image in
-        result = self.model(cv_image,conf = 0.4,verbose=False)[0]
+        result = self.model(
+            cv_image, conf=self.conf, imgsz=self.imgsz, verbose=False
+        )[0]
         for box in result.boxes:
             x1,y1,x2,y2 = box.xyxy[0].tolist()
             score = float(box.conf)
@@ -64,7 +70,6 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-
 
 
 

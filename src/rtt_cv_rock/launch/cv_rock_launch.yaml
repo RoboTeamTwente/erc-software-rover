@@ -5,7 +5,7 @@ launch:
 
   - node:
       pkg: rtt_cv_rock
-      exec: CvRockNode
+      exec: cv_rock_node
       name: CvRockNode
       param:
         - from: "$(find-pkg-share rtt_cv_rock)/config/cv_rock.yaml"
