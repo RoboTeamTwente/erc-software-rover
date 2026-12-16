@@ -1,11 +1,10 @@
 # rtt_gazebo_sim
 
-Gazebo (Harmonic, the Jazzy default) test bench for rtt_slam. Status: written but NOT yet run.
-First run is expected to need small fixes. See "First run checklist".
+Gazebo (Harmonic, the Jazzy default) test bench for rtt_slam.
 
 ## Run
 
-    colcon build --packages-select rtt_slam rtt_gazebo_sim
+    colcon build --packages-select rtt_navigation rtt_slam rtt_gazebo_sim
     source install/setup.bash
     ros2 launch rtt_gazebo_sim sim_slam_launch.yaml            # everything
     ros2 launch rtt_gazebo_sim sim_slam_launch.yaml rtabmap_viz:=true
@@ -14,6 +13,12 @@ First run is expected to need small fixes. See "First run checklist".
 Drive by hand:
 
     ros2 run teleop_twist_keyboard teleop_twist_keyboard
+
+Hold `u` or `o` for forward left/right arcs, `j` or `l` for left/right pivots, and `k` to stop.
+The controller stops after 0.5 s of simulation time without a command.
+The four steering joints rotate continuously. Each wheel takes the shortest
+steering path, reversing drive if needed. Pure yaw turns around the chassis
+centre. Drive waits for steering alignment; stopping holds the wheel angles.
 
 ## What is in here
 
@@ -32,7 +37,9 @@ Drive by hand:
   poles, worlds and the RTAB-Map Marker/Priors line, from rtt_navigation/maps/erc_2026_points.yaml).
   See "Regenerating the yard".
 - urdf/rtt_rover.urdf.xacro: placeholder rover. Root is base_link (no base_footprint), 4 wheel
-  skid steer, RealSense style camera frames, IMU. All sizes are guesses.
+  Ackermann steering joints, RealSense style camera frames, IMU. All sizes are guesses.
+- scripts/ackermann.py: converts Twist into steering angles and drive speeds using
+  config/steering.yaml, and estimates odometry from measured joint states.
 - config/bridge.yaml: Gazebo to ROS topics, named exactly like the RealSense topics rtt_slam uses.
 - scripts/covariance_stamper.py: adds covariance to wheel odometry and IMU (Gazebo gives zeros).
 - config/ekf_sim.yaml: EKF with visual odometry, wheel odometry and IMU all enabled.
@@ -40,10 +47,10 @@ Drive by hand:
 ## Data flow
 
     Gazebo camera -> /camera/camera/... -> rgbd_odometry -> /rtabmap/odom -> EKF
-    Gazebo diff drive -> /wheel/odom_raw -> covariance_stamper -> /wheel/odom -> EKF
+    Gazebo joint states -> ackermann -> /wheel/odom_raw -> covariance_stamper -> /wheel/odom -> EKF
     Gazebo IMU -> /imu/data_raw -> covariance_stamper -> /imu/data -> EKF
     EKF -> TF odom->base_link -> rtabmap -> /rtabmap/map + TF map->odom -> Nav2
-    Nav2 -> /cmd_vel -> Gazebo diff drive
+    Nav2 -> /cmd_vel -> ackermann -> /actuators -> Gazebo joint controllers
 
 ## First run checklist
 
@@ -61,8 +68,7 @@ Drive by hand:
   the rulebook text says 51-64, the final list comes with Update Report #3.
 - With the 424x240 sim camera a 150 mm tag is only decodable up to roughly 2-3 m.
 - Camera range 10 m, 15 Hz, no depth noise. Real RealSense data will be worse.
-- Skid steer friction (mu1, mu2 in the xacro) and wheel_separation need tuning. Wheel odometry
-  from a skid steer rover over rough ground is expected to be poor.
+- Wheel odometry does not measure slip. Verify chassis motion against Gazebo world poses.
 - rtt_slam changes: wait_imu_to_init is now false, publish_tf of rgbd_odometry is false, rtabmap
   reads odom from TF, and the launch files take new arguments (ekf_config, publish_camera_tf,
   use_sim_time).

@@ -6,19 +6,12 @@
   gz_type_name: "gz.msgs.Clock"
   direction: GZ_TO_ROS
 
-# Nav2 -> rover
-- ros_topic_name: "/cmd_vel"
-  gz_topic_name: "/cmd_vel"
-  ros_type_name: "geometry_msgs/msg/Twist"
-  gz_type_name: "gz.msgs.Twist"
+# Steering positions and wheel velocities in FL, FR, RL, RR order
+- ros_topic_name: "/actuators"
+  gz_topic_name: "/actuators"
+  ros_type_name: "actuator_msgs/msg/Actuators"
+  gz_type_name: "gz.msgs.Actuators"
   direction: ROS_TO_GZ
-
-# raw sensor data, covariance_stamper.py turns these into /wheel/odom and /imu/data
-- ros_topic_name: "/wheel/odom_raw"
-  gz_topic_name: "/wheel/odom_raw"
-  ros_type_name: "nav_msgs/msg/Odometry"
-  gz_type_name: "gz.msgs.Odometry"
-  direction: GZ_TO_ROS
 
 - ros_topic_name: "/imu/data_raw"
   gz_topic_name: "/imu/data_raw"
