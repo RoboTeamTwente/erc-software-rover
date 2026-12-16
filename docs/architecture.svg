@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 850" width="1320" height="850" role="img" aria-labelledby="title desc">
+  <title id="title">ERC rover software architecture</title>
+  <desc id="desc">Hardware bringup uses RealSense. Gazebo substitutes simulated sensors and drive. Both use RTAB-Map and an extended Kalman filter for localization. Nav2 uses transforms, camera depth and a prior map to produce velocity commands. Only the simulated drive connection is shown. Other packages are listed separately.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #152e46; font-size: 18px }
+      .heading { font-size: 24px; font-weight: 700 }
+      .label { font-size: 15px; font-weight: 700; letter-spacing: 1.5px }
+      .detail { fill: #445d71; font-size: 17px }
+      .mono { font: 17px Consolas, monospace }
+      .flow { fill: none; stroke: #355570; stroke-width: 3; marker-end: url(#arrow) }
+      .sim { fill: none; stroke: #a74715; stroke-width: 3; stroke-dasharray: 9 6; marker-end: url(#return) }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#355570" d="M0 0 10 5 0 10Z"/></marker>
+    <marker id="return" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path fill="#a74715" d="M0 0 10 5 0 10Z"/></marker>
+  </defs>
+  <rect width="1320" height="850" fill="#f5f8fb"/>
+  <path fill="#112b42" d="M0 0H1320V112H0Z"/>
+  <text x="44" y="39" class="label" style="fill:#77ded0">ROBOTEAM TWENTE   /   EUROPEAN ROVER CHALLENGE</text>
+  <text x="42" y="85" style="font-size:36px;font-weight:700;fill:white">Rover software architecture</text>
+  <text x="1276" y="81" text-anchor="end" style="fill:#d3e5f1">ROS 2  /  Jazzy</text>
+
+  <text x="44" y="157" class="label">01   SELECT A LAUNCH PATH</text>
+  <rect x="44" y="192" width="320" height="148" rx="14" fill="#e4efff" stroke="#93b7e3"/>
+  <text x="66" y="225" class="label" style="fill:#245998">HARDWARE</text>
+  <text x="66" y="261" class="heading">rtt_bringup</text>
+  <text x="66" y="294">Starts SLAM and Nav2</text>
+  <text x="66" y="320" class="detail">RealSense via rtt_slam</text>
+  <rect x="44" y="372" width="320" height="174" rx="14" fill="#ffefdf" stroke="#e4b18a"/>
+  <text x="66" y="405" class="label" style="fill:#a74715">SIMULATION</text>
+  <text x="66" y="441" class="heading">rtt_gazebo_sim</text>
+  <text x="66" y="474">Mars Yard and rover model</text>
+  <text x="66" y="502" class="detail">ROS bridge: camera, IMU,</text>
+  <text x="66" y="526" class="detail">wheel odometry and drive</text>
+
+  <path class="flow" d="M364 266H410V349" style="marker-end:none"/>
+  <path class="sim" d="M364 432H410V349" style="marker-end:none"/>
+  <circle cx="410" cy="349" r="5" fill="#355570"/>
+  <path class="flow" d="M410 349H514"/>
+  <text x="462" y="335" text-anchor="middle" class="mono">RGB-D</text>
+  <path class="flow" d="M410 266V160H1113V212"/>
+  <rect x="603" y="141" width="312" height="36" rx="18" fill="#f5f8fb"/>
+  <text x="759" y="166" text-anchor="middle">Camera depth point cloud</text>
+
+  <rect x="516" y="214" width="300" height="332" rx="14" fill="#dcf4ef" stroke="#81c6ba"/>
+  <text x="538" y="247" class="label" style="fill:#12685d">02   LOCALIZE AND MAP</text>
+  <text x="538" y="282" class="heading">rtt_slam</text>
+  <rect x="536" y="306" width="260" height="74" rx="9" fill="white"/>
+  <text x="552" y="335" font-weight="700">RGB-D odometry</text>
+  <text x="552" y="362" class="mono">/rtabmap/odom</text>
+  <path class="flow" d="M666 380V401"/>
+  <text x="538" y="425" font-weight="700">EKF pose estimate</text>
+  <text x="538" y="450" class="mono">odom → base_link</text>
+  <path stroke="#81c6ba" d="M538 466H794"/>
+  <text x="538" y="495" font-weight="700">RTAB-Map mapping</text>
+  <text x="538" y="521" class="mono">map → odom</text>
+  <path class="sim" d="M364 495H465V424H514"/>
+  <text x="440" y="521" text-anchor="middle" class="detail">IMU + wheels</text>
+  <path class="flow" d="M816 401H950"/>
+  <text x="884" y="362" text-anchor="middle">Pose</text>
+  <text x="884" y="385" text-anchor="middle">transforms</text>
+
+  <rect x="952" y="214" width="324" height="332" rx="14" fill="#ede9fc" stroke="#b4a8e1"/>
+  <text x="974" y="247" class="label" style="fill:#584099">03   PLAN AND DRIVE</text>
+  <text x="974" y="282" class="heading">rtt_navigation</text>
+  <rect x="972" y="306" width="284" height="74" rx="9" fill="white"/>
+  <text x="988" y="335" font-weight="700">Mars Yard prior map</text>
+  <text x="988" y="362" class="mono">/prior_map</text>
+  <path class="flow" d="M1114 380V401"/>
+  <text x="974" y="425" font-weight="700">Nav2 costmaps</text>
+  <text x="974" y="450" class="detail">Global and local obstacles</text>
+  <path stroke="#b4a8e1" d="M974 466H1254"/>
+  <text x="974" y="495" font-weight="700">Planner and controller</text>
+  <text x="974" y="521" class="detail">Path to velocity commands</text>
+  <path class="sim" d="M1114 546V593H204V548"/>
+  <rect x="476" y="571" width="368" height="44" rx="22" fill="#ffefdf"/>
+  <text x="660" y="599" text-anchor="middle" style="fill:#963e12" font-weight="600">Simulation only: /cmd_vel to drive</text>
+
+  <path stroke="#c6d4df" d="M44 646H1276"/>
+  <text x="44" y="682" class="label">OUTSIDE THE TWO LAUNCH PATHS</text>
+  <text x="44" y="730" class="heading">rtt_comms</text>
+  <text x="44" y="765" class="detail">Embedded board UDP packets</text>
+  <text x="44" y="791" class="detail">to ROS topics and UDP receivers</text>
+  <path stroke="#c6d4df" d="M446 705V804M830 705V804"/>
+  <text x="482" y="730" class="heading">rtt_behavior</text>
+  <text x="482" y="765" class="detail">Behavior tree manager</text>
+  <text x="482" y="791" class="detail">with its own ROS node</text>
+  <text x="866" y="730" class="heading">Excluded from colcon builds</text>
+  <text x="866" y="765" class="mono">rtt_aruco_track</text>
+  <text x="866" y="791" class="mono">rtt_rover_control</text>
+</svg>

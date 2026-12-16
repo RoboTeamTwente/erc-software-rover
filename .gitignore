@@ -20,3 +20,6 @@ src/*/assets/worlds/*.jpg
 # SLAM
 frames_*.gv
 frames_*.pdf
+
+# Local simulation container output
+/simulation-data/
