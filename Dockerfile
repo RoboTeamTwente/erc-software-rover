@@ -1,4 +1,4 @@
-FROM docker.io/osrf/ros:jazzy-desktop-full@sha256:ae7ad3ac243da1dfd8bd402a2fa08e149ffbf7a385013bd8ef798d0800accdc8
+FROM docker.io/osrf/ros:jazzy-desktop-full@sha256:3ac8610dc059107600048762fd1d0b4d46edb3d25dee647f43f1624652207406
 WORKDIR /ws
 
 RUN apt-get update
