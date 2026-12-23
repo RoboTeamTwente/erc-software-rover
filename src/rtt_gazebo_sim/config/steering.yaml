@@ -1,0 +1,5 @@
+ackermann:
+  ros__parameters:
+    wheel_x: 0.25
+    wheel_y: 0.30
+    wheel_radius: 0.12
