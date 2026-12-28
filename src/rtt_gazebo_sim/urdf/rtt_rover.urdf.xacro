@@ -16,12 +16,13 @@
   <xacro:property name="chassis_h" value="0.20"/>
   <xacro:property name="chassis_mass" value="20.0"/>
 
-  <!-- wheels (4 wheel skid steer) -->
-  <xacro:property name="wheel_r" value="0.12"/>
+  <!-- Shared with the four-wheel Ackermann controller. -->
+  <xacro:property name="geometry" value="${xacro.load_yaml('../config/steering.yaml')['ackermann']['ros__parameters']}"/>
+  <xacro:property name="wheel_r" value="${geometry.wheel_radius}"/>
   <xacro:property name="wheel_w" value="0.10"/>
   <xacro:property name="wheel_mass" value="1.5"/>
-  <xacro:property name="wheel_x" value="0.25"/>
-  <xacro:property name="wheel_y" value="0.30"/>
+  <xacro:property name="wheel_x" value="${geometry.wheel_x}"/>
+  <xacro:property name="wheel_y" value="${geometry.wheel_y}"/>
 
   <!-- camera mount (GUESS: about 0.35 m up, tilted 0.3 rad down) -->
   <xacro:property name="cam_x" value="0.30"/>
@@ -51,7 +52,20 @@
     <origin xyz="0 0 0.20" rpy="0 0 0"/>
   </joint>
 
-  <xacro:macro name="wheel" params="name x y">
+  <xacro:macro name="wheel" params="name x y index">
+    <link name="${name}_knuckle">
+      <inertial>
+        <mass value="0.25"/>
+        <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0002" iyz="0" izz="0.0002"/>
+      </inertial>
+    </link>
+    <joint name="${name}_steer_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_knuckle"/>
+      <origin xyz="${x} ${y} 0"/>
+      <axis xyz="0 0 1"/>
+      <limit effort="50" velocity="2"/>
+    </joint>
     <link name="${name}_wheel">
       <visual>
         <origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
@@ -70,22 +84,36 @@
       </inertial>
     </link>
     <joint name="${name}_wheel_joint" type="continuous">
-      <parent link="base_link"/>
+      <parent link="${name}_knuckle"/>
       <child link="${name}_wheel"/>
-      <origin xyz="${x} ${y} 0" rpy="0 0 0"/>
       <axis xyz="0 1 0"/>
     </joint>
-    <!-- TODO: tune friction. Skid steering needs the sideways friction (mu2) lower than mu1. -->
     <gazebo reference="${name}_wheel">
       <mu1>1.0</mu1>
-      <mu2>0.4</mu2>
+      <mu2>1.0</mu2>
+    </gazebo>
+    <gazebo>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>${name}_steer_joint</joint_name>
+        <use_velocity_commands>true</use_velocity_commands>
+        <cmd_max>2</cmd_max>
+        <use_actuator_msg>true</use_actuator_msg>
+        <actuator_number>${index}</actuator_number>
+        <topic>/actuators</topic>
+      </plugin>
+      <plugin filename="gz-sim-joint-controller-system" name="gz::sim::systems::JointController">
+        <joint_name>${name}_wheel_joint</joint_name>
+        <use_actuator_msg>true</use_actuator_msg>
+        <actuator_number>${index}</actuator_number>
+        <topic>/actuators</topic>
+      </plugin>
     </gazebo>
   </xacro:macro>
 
-  <xacro:wheel name="fl" x="${wheel_x}"  y="${wheel_y}"/>
-  <xacro:wheel name="rl" x="${-wheel_x}" y="${wheel_y}"/>
-  <xacro:wheel name="fr" x="${wheel_x}"  y="${-wheel_y}"/>
-  <xacro:wheel name="rr" x="${-wheel_x}" y="${-wheel_y}"/>
+  <xacro:wheel name="fl" x="${wheel_x}"  y="${wheel_y}" index="0"/>
+  <xacro:wheel name="fr" x="${wheel_x}"  y="${-wheel_y}" index="1"/>
+  <xacro:wheel name="rl" x="${-wheel_x}" y="${wheel_y}" index="2"/>
+  <xacro:wheel name="rr" x="${-wheel_x}" y="${-wheel_y}" index="3"/>
 
   <!-- camera, same frame layout as the RealSense driver -->
   <link name="camera_link">
@@ -185,24 +213,6 @@
 
   <!-- Gazebo plugins -->
   <gazebo>
-    <!-- 4 wheel skid steer. Wheel odometry goes out on /wheel/odom_raw. Its TF is not bridged,
-         so the EKF stays the only publisher of odom -> base_link. -->
-    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
-      <left_joint>fl_wheel_joint</left_joint>
-      <left_joint>rl_wheel_joint</left_joint>
-      <right_joint>fr_wheel_joint</right_joint>
-      <right_joint>rr_wheel_joint</right_joint>
-      <wheel_separation>${2*wheel_y}</wheel_separation>
-      <wheel_radius>${wheel_r}</wheel_radius>
-      <odom_publish_frequency>30</odom_publish_frequency>
-      <topic>/cmd_vel</topic>
-      <odom_topic>/wheel/odom_raw</odom_topic>
-      <frame_id>odom</frame_id>
-      <child_frame_id>base_link</child_frame_id>
-      <max_linear_velocity>1.5</max_linear_velocity>
-      <max_angular_velocity>2.0</max_angular_velocity>
-    </plugin>
-
     <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
       <topic>/joint_states</topic>
     </plugin>

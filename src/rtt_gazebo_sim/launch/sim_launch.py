@@ -59,5 +59,7 @@ def generate_launch_description():
         Node(package='ros_gz_bridge', executable='parameter_bridge', output='screen',
              parameters=[{'config_file': os.path.join(pkg, 'config', 'bridge.yaml')}]),
 
+        Node(package='rtt_gazebo_sim', executable='ackermann.py', output='screen',
+             parameters=[os.path.join(pkg, 'config', 'steering.yaml')]),
         Node(package='rtt_gazebo_sim', executable='covariance_stamper.py', output='screen'),
     ])

@@ -1,5 +1,7 @@
 # ERC, software part
 
+![Rover software architecture: hardware and Gazebo inputs, SLAM, Nav2 and standalone packages](docs/architecture.svg)
+
 ## Getting started
 
 First, you need to clone this repo. The instructions are a bit convoluted, because we use git submodules:

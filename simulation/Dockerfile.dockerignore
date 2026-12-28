@@ -1,0 +1,10 @@
+**
+!src/
+!src/rtt_gazebo_sim/
+!src/rtt_gazebo_sim/**
+!src/rtt_slam/
+!src/rtt_slam/**
+!src/rtt_navigation/
+!src/rtt_navigation/**
+!simulation/
+!simulation/**
